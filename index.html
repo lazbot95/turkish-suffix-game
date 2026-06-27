@@ -1,0 +1,1697 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ek Fabrikası — Suffix Assembly Line</title>
+<style>
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#FAF8F4;--bg2:#FFFFFF;--bg3:#F0EDE7;--card:#FFFFFF;
+  --border:#E0DCD5;--border2:#C8C3BA;
+  --accent:#bd9037;--accent2:#a17a2a;--accent-glow:rgba(189,144,55,.12);
+  --success:#2d8a4e;--success-bg:rgba(45,138,78,.1);
+  --danger:#cf222e;--danger-bg:rgba(207,34,46,.08);
+  --text:#05224d;--text2:#3a5a7c;--text3:#8a9bb5;
+  --belt:#05224d;--belt2:#0d3068;
+  --r:12px;--rs:8px;
+  --speed:1.5s;
+}
+html,body{height:100%;overflow:hidden}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+  background:var(--bg);color:var(--text);
+  display:flex;justify-content:center;align-items:center;
+}
+
+/* ── Container ── */
+#game{
+  width:100%;max-width:820px;height:100dvh;max-height:900px;
+  display:flex;flex-direction:column;position:relative;overflow:hidden;
+}
+
+/* ── Screens ── */
+.screen{
+  position:absolute;inset:0;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;
+  transition:opacity .4s,transform .4s;z-index:10;
+  background:var(--bg);
+}
+.screen.hidden{opacity:0;pointer-events:none;transform:scale(.96)}
+
+/* ── Start Screen ── */
+#start-screen .logo{text-align:center;margin-bottom:48px}
+#start-screen .logo h1{
+  font-size:clamp(28px,6vw,42px);font-weight:800;letter-spacing:3px;
+  color:var(--text);line-height:1.2;
+}
+#start-screen .logo p{
+  font-size:clamp(13px,3vw,16px);color:var(--text2);
+  letter-spacing:6px;text-transform:uppercase;margin-top:8px;
+}
+#start-screen .deco-belt{
+  width:80%;max-width:400px;height:6px;border-radius:3px;
+  background:repeating-linear-gradient(90deg,var(--belt2) 0 18px,var(--border) 18px 20px);
+  margin:32px auto;animation:belt-scroll var(--speed) linear infinite;
+  background-size:20px 100%;
+}
+/* ── Level Select Screen ── */
+#level-screen{padding:40px 20px}
+.level-header{text-align:center;margin-bottom:32px}
+.level-header h2{font-size:24px;font-weight:800;color:var(--text);letter-spacing:2px}
+.level-grid{
+  display:flex;flex-direction:column;gap:12px;
+  max-width:400px;margin:0 auto 32px;
+}
+.level-card{
+  display:flex;align-items:center;gap:16px;
+  padding:16px 20px;border-radius:var(--r);
+  background:var(--bg2);border:2px solid var(--border);
+  cursor:pointer;transition:all .2s;
+}
+.level-card:hover:not(.locked){border-color:var(--accent);transform:translateY(-2px);box-shadow:0 4px 12px rgba(5,34,77,.08)}
+.level-card.locked{opacity:.5;cursor:not-allowed}
+.level-card.completed{border-color:var(--success)}
+.level-num{
+  width:44px;height:44px;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;
+  font-size:18px;font-weight:800;flex-shrink:0;
+  background:var(--bg3);color:var(--text2);
+}
+.level-card.completed .level-num{background:var(--success);color:#fff}
+.level-card:not(.locked):not(.completed) .level-num{background:var(--accent);color:#fff}
+.level-info{flex:1;min-width:0}
+.level-name{font-size:16px;font-weight:700;color:var(--text)}
+.level-desc{font-size:12px;color:var(--text3);margin-top:2px}
+.level-lock{font-size:20px;color:var(--text3)}
+.level-check{font-size:18px;color:var(--success)}
+
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  padding:14px 36px;border:2px solid var(--border2);border-radius:var(--r);
+  background:var(--bg2);color:var(--text);font-size:16px;font-weight:600;
+  cursor:pointer;transition:all .2s;letter-spacing:.5px;
+  min-width:200px;
+}
+.btn:hover{border-color:var(--accent);background:var(--bg3);transform:translateY(-2px);box-shadow:0 4px 20px rgba(5,34,77,.08)}
+.btn:active{transform:translateY(0)}
+.btn-primary{border-color:var(--accent);background:var(--accent);color:#fff}
+.btn-primary:hover{background:var(--accent2)}
+#start-screen .actions{display:flex;flex-direction:column;gap:12px;align-items:center}
+
+/* ── Top Bar ── */
+.top-bar{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:10px 20px;border-bottom:1px solid var(--border);
+  background:var(--bg2);flex-shrink:0;
+}
+.top-bar .left{display:flex;align-items:center;gap:10px}
+.gear-btn{
+  width:34px;height:34px;border-radius:var(--rs);border:1px solid var(--border);
+  background:transparent;color:var(--text2);font-size:16px;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;transition:all .2s;
+}
+.gear-btn:hover{color:var(--accent);border-color:var(--accent);background:var(--accent-glow)}
+.top-bar .title{
+  font-size:13px;font-weight:600;color:var(--text2);
+  padding:4px 12px;border-radius:20px;background:var(--bg3);
+}
+.stats{display:flex;gap:8px;align-items:center}
+.stat{
+  display:flex;align-items:center;gap:6px;
+  padding:5px 12px;border-radius:20px;background:var(--bg3);
+}
+.stat-val{font-size:15px;font-weight:700;font-variant-numeric:tabular-nums}
+.stat-label{font-size:11px;color:var(--text3);font-weight:500}
+.stat-val.score-val{color:var(--accent)}
+.stat-val.streak-val{color:var(--success)}
+.hearts{gap:3px;padding:5px 10px}
+.heart{font-size:16px;transition:all .3s;color:var(--danger)}
+.heart.lost{opacity:.2;transform:scale(.8);filter:grayscale(1)}
+.heart.breaking{animation:heart-break .4s ease-out}
+@keyframes heart-break{
+  0%{transform:scale(1)}
+  30%{transform:scale(1.3)}
+  100%{transform:scale(.8);opacity:.2}
+}
+
+/* ── Factory ── */
+.factory{flex:1;display:flex;flex-direction:column;overflow:hidden;position:relative}
+
+/* Station Track */
+.station-track{
+  display:flex;align-items:center;justify-content:center;
+  padding:20px 40px 10px;gap:0;flex-shrink:0;
+}
+.track-line{
+  flex:1;max-width:80px;height:3px;border-radius:2px;
+  background:var(--border);transition:background .4s;
+}
+.track-line.done{background:var(--success)}
+.track-line.active{
+  background:linear-gradient(90deg,var(--success),var(--accent));
+  box-shadow:0 0 8px var(--accent-glow);
+}
+.track-node{
+  width:36px;height:36px;border-radius:50%;
+  border:3px solid var(--border);background:var(--bg2);
+  display:flex;align-items:center;justify-content:center;
+  font-size:13px;font-weight:700;color:var(--text3);
+  transition:all .4s;position:relative;flex-shrink:0;
+}
+.track-node.done{border-color:var(--success);color:var(--success);background:var(--success-bg)}
+.track-node.done::after{content:'✓';position:absolute;font-size:14px}
+.track-node.done span{opacity:0}
+.track-node.active{
+  border-color:var(--accent);color:var(--accent);
+  background:var(--accent-glow);
+  box-shadow:0 0 16px var(--accent-glow);
+  transform:scale(1.15);
+}
+
+/* Word Area */
+.word-area{
+  flex:1;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:12px;
+  padding:0 20px;min-height:0;
+}
+.station-label{
+  font-size:12px;font-weight:600;color:var(--accent);
+  letter-spacing:2px;text-transform:uppercase;
+  padding:4px 16px;border-radius:20px;
+  background:var(--accent-glow);border:1px solid rgba(189,144,55,.2);
+}
+.word-display{
+  display:flex;align-items:center;gap:3px;flex-wrap:wrap;
+  justify-content:center;min-height:64px;
+  padding:8px 0;
+}
+.morpheme{
+  display:inline-flex;align-items:center;justify-content:center;
+  padding:10px 16px;border-radius:var(--rs);
+  font-size:clamp(22px,5vw,32px);font-weight:700;
+  letter-spacing:.5px;transition:all .3s;
+  min-width:48px;
+}
+.morpheme.root{
+  background:rgba(189,144,55,.1);color:var(--accent);
+  border:2px solid rgba(189,144,55,.35);
+}
+.morpheme.suffix{
+  background:var(--success-bg);color:var(--success);
+  border:2px solid rgba(45,138,78,.3);
+  animation:pop-in .35s cubic-bezier(.34,1.56,.64,1);
+}
+.morpheme.current{
+  background:var(--bg2);color:var(--text3);
+  border:2px dashed var(--border2);min-width:64px;
+  animation:pulse-border 2s ease-in-out infinite;
+}
+.morpheme.current::after{content:'?';font-size:20px;opacity:.4}
+.word-meaning{
+  font-size:clamp(18px,4vw,24px);color:var(--text2);
+  min-height:28px;transition:opacity .3s;
+  font-weight:500;letter-spacing:.3px;
+}
+.word-meaning .hl{
+  color:var(--accent);font-weight:700;
+  background:rgba(189,144,55,.12);
+  padding:2px 6px;border-radius:4px;
+}
+
+/* Conveyor Belt */
+.conveyor{
+  flex-shrink:0;padding:0 20px;margin-top:auto;
+}
+.belt-wrap{
+  position:relative;height:52px;
+  border-radius:6px;overflow:hidden;
+}
+.belt-surface{
+  position:absolute;inset:0;
+  background:
+    repeating-linear-gradient(90deg,
+      var(--belt) 0px,var(--belt) 28px,
+      var(--belt2) 28px,var(--belt2) 30px
+    );
+  background-size:30px 100%;
+  animation:belt-scroll var(--speed) linear infinite;
+}
+.belt-surface.paused{animation-play-state:paused}
+.belt-rails{
+  position:absolute;left:0;right:0;
+  height:4px;background:linear-gradient(90deg,#05224d,#1a4a7a,#05224d);
+  border-radius:2px;
+}
+.belt-rails.top{top:0}
+.belt-rails.bottom{bottom:0}
+.belt-rollers{
+  display:flex;justify-content:space-between;
+  position:absolute;bottom:-10px;left:8px;right:8px;
+  pointer-events:none;
+}
+.roller{
+  width:20px;height:20px;border-radius:50%;
+  background:conic-gradient(var(--bg3),var(--border),var(--bg3),var(--border));
+  border:2px solid var(--border2);
+  animation:spin var(--speed) linear infinite;
+}
+.roller.paused{animation-play-state:paused}
+.belt-glow{
+  position:absolute;inset:0;
+  background:radial-gradient(ellipse at var(--glow-pos,50%) 50%,var(--accent-glow) 0%,transparent 50%);
+  opacity:0;transition:opacity .4s;pointer-events:none;
+}
+.belt-glow.active{opacity:1}
+
+/* Warning Lights */
+.warning-lights{
+  position:absolute;top:60px;left:0;right:0;
+  display:flex;justify-content:center;gap:20px;
+  pointer-events:none;opacity:0;transition:opacity .2s;z-index:5;
+}
+.warning-lights.active{opacity:1}
+.warning-light{
+  width:14px;height:14px;border-radius:50%;
+  background:var(--danger);
+  animation:flash-red .4s ease-in-out infinite alternate;
+}
+
+/* ── Controls ── */
+.controls{
+  flex-shrink:0;padding:16px 20px 24px;
+  display:flex;flex-direction:column;align-items:center;gap:14px;
+  border-top:1px solid var(--border);background:var(--bg2);
+}
+.choices{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.suffix-btn{
+  padding:12px 22px;border-radius:var(--r);
+  border:2px solid var(--border);background:var(--bg2);
+  color:var(--text);font-size:clamp(16px,4vw,20px);font-weight:700;
+  cursor:pointer;transition:all .15s;
+  min-width:80px;text-align:center;
+  position:relative;overflow:hidden;
+  box-shadow:0 2px 8px rgba(5,34,77,.06);
+}
+.suffix-btn::before{
+  content:'';position:absolute;inset:0;
+  background:linear-gradient(135deg,rgba(255,255,255,.4),transparent);
+  pointer-events:none;
+}
+.suffix-btn:hover{
+  border-color:var(--accent);transform:translateY(-3px);
+  box-shadow:0 6px 20px rgba(5,34,77,.1);
+}
+.suffix-btn:active{transform:translateY(0)}
+.suffix-btn .meaning{
+  display:block;font-size:11px;font-weight:400;
+  color:var(--text3);margin-top:4px;
+}
+.suffix-btn.correct{
+  border-color:var(--success);background:var(--success-bg);
+  color:var(--success);animation:btn-correct .5s;
+}
+.suffix-btn.wrong{
+  border-color:var(--danger);background:var(--danger-bg);
+  color:var(--danger);animation:shake .5s;
+}
+.suffix-btn:disabled{opacity:.4;cursor:default;transform:none!important;box-shadow:none!important}
+
+.timer-bar{
+  width:100%;max-width:300px;height:4px;border-radius:2px;
+  background:var(--bg3);overflow:hidden;
+}
+.timer-fill{
+  height:100%;border-radius:2px;
+  background:linear-gradient(90deg,var(--danger),var(--accent),var(--success));
+  transition:width .1s linear;width:100%;
+}
+.timer-bar.hidden-timer{opacity:0}
+
+.progress-info{
+  font-size:12px;color:var(--text3);letter-spacing:1px;
+}
+
+/* ── Score Popup ── */
+.score-popup{
+  position:absolute;font-size:22px;font-weight:800;
+  pointer-events:none;z-index:20;
+  animation:float-up .8s ease-out forwards;
+}
+.score-popup.plus{color:var(--success)}
+.score-popup.minus{color:var(--danger)}
+
+/* ── Stamp Effect ── */
+.stamp-effect{
+  position:absolute;top:0;left:50%;transform:translateX(-50%) translateY(-100%);
+  font-size:28px;font-weight:800;color:var(--success);
+  pointer-events:none;z-index:15;
+  animation:stamp-drop .4s cubic-bezier(.34,1.56,.64,1) forwards;
+}
+
+/* ── Complete Screen ── */
+#complete-screen{z-index:11}
+#complete-screen .results{
+  text-align:center;margin-bottom:40px;
+}
+#complete-screen .results h2{
+  font-size:28px;font-weight:800;color:var(--accent);
+  margin-bottom:24px;
+}
+.result-grid{
+  display:grid;grid-template-columns:1fr 1fr;gap:16px;
+  max-width:280px;margin:0 auto;
+}
+.result-item{
+  padding:16px;border-radius:var(--r);
+  background:var(--bg2);border:1px solid var(--border);
+  text-align:center;
+}
+.result-item .val{font-size:28px;font-weight:800;color:var(--accent)}
+.result-item .label{font-size:11px;color:var(--text3);text-transform:uppercase;letter-spacing:1px;margin-top:4px}
+#complete-screen .actions{display:flex;flex-direction:column;gap:12px;align-items:center}
+
+/* ── Settings Panel ── */
+.settings-overlay{
+  position:absolute;inset:0;z-index:50;
+  display:flex;justify-content:flex-end;
+  opacity:0;pointer-events:none;transition:opacity .3s;
+}
+.settings-overlay.open{opacity:1;pointer-events:auto}
+.settings-backdrop{
+  position:absolute;inset:0;background:rgba(5,34,77,.2);
+  backdrop-filter:blur(4px);
+}
+.settings-panel{
+  position:relative;width:min(340px,85%);height:100%;
+  background:var(--bg2);border-left:1px solid var(--border);
+  overflow-y:auto;transform:translateX(100%);
+  transition:transform .3s cubic-bezier(.4,0,.2,1);
+  display:flex;flex-direction:column;
+}
+.settings-overlay.open .settings-panel{transform:translateX(0)}
+.settings-header{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:16px 20px;border-bottom:1px solid var(--border);
+  flex-shrink:0;
+}
+.settings-header h3{font-size:16px;font-weight:700;letter-spacing:1px}
+.close-btn{
+  width:32px;height:32px;border-radius:var(--rs);border:1px solid var(--border);
+  background:transparent;color:var(--text2);font-size:18px;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;transition:all .2s;
+}
+.close-btn:hover{color:var(--danger);border-color:var(--danger)}
+.settings-body{padding:20px;display:flex;flex-direction:column;gap:24px;flex:1}
+.setting-group{display:flex;flex-direction:column;gap:8px}
+.setting-group label{font-size:12px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:1px}
+.seg-control{
+  display:flex;border:1px solid var(--border);border-radius:var(--rs);overflow:hidden;
+}
+.seg-btn{
+  flex:1;padding:10px 8px;border:none;background:transparent;
+  color:var(--text2);font-size:13px;font-weight:600;cursor:pointer;
+  transition:all .2s;border-right:1px solid var(--border);
+}
+.seg-btn:last-child{border-right:none}
+.seg-btn:hover{background:var(--bg3);color:var(--text)}
+.seg-btn.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+.toggle-row{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:10px 0;
+}
+.toggle-row .toggle-label{font-size:14px;color:var(--text)}
+.toggle-row .toggle-desc{font-size:11px;color:var(--text3);margin-top:2px}
+.toggle{
+  width:44px;height:24px;border-radius:12px;
+  background:var(--bg3);border:2px solid var(--border);
+  cursor:pointer;position:relative;transition:all .2s;flex-shrink:0;
+}
+.toggle.on{background:var(--accent);border-color:var(--accent)}
+.toggle .knob{
+  width:16px;height:16px;border-radius:50%;
+  background:var(--text2);position:absolute;top:2px;left:2px;
+  transition:all .2s;
+}
+.toggle.on .knob{left:22px;background:#fff}
+.settings-footer{
+  padding:16px 20px;border-top:1px solid var(--border);
+  flex-shrink:0;
+}
+.settings-footer .btn{width:100%;padding:12px}
+
+/* ── Animations ── */
+@keyframes belt-scroll{
+  to{background-position:30px 0}
+}
+@keyframes spin{
+  to{transform:rotate(360deg)}
+}
+@keyframes pop-in{
+  0%{transform:scale(0);opacity:0}
+  100%{transform:scale(1);opacity:1}
+}
+@keyframes pulse-border{
+  0%,100%{border-color:var(--border2)}
+  50%{border-color:var(--accent)}
+}
+@keyframes shake{
+  0%,100%{transform:translateX(0)}
+  15%,45%,75%{transform:translateX(-6px)}
+  30%,60%,90%{transform:translateX(6px)}
+}
+@keyframes btn-correct{
+  0%{transform:scale(1)}
+  50%{transform:scale(1.08)}
+  100%{transform:scale(1)}
+}
+@keyframes float-up{
+  0%{opacity:1;transform:translateY(0) translateX(-50%)}
+  100%{opacity:0;transform:translateY(-50px) translateX(-50%)}
+}
+@keyframes stamp-drop{
+  0%{transform:translateX(-50%) translateY(-60px);opacity:0}
+  60%{transform:translateX(-50%) translateY(4px);opacity:1}
+  80%{transform:translateX(-50%) translateY(-2px)}
+  100%{transform:translateX(-50%) translateY(0);opacity:0}
+}
+@keyframes flash-red{
+  0%{opacity:1;box-shadow:0 0 12px var(--danger)}
+  100%{opacity:.3;box-shadow:none}
+}
+@keyframes slide-in{
+  0%{opacity:0;transform:translateY(20px)}
+  100%{opacity:1;transform:translateY(0)}
+}
+@keyframes celebrate{
+  0%{transform:scale(1)}
+  25%{transform:scale(1.05) rotate(-1deg)}
+  50%{transform:scale(1.1) rotate(1deg)}
+  75%{transform:scale(1.05) rotate(-1deg)}
+  100%{transform:scale(1)}
+}
+
+/* ── Site Footer ── */
+.site-footer{
+  position:fixed;bottom:0;left:0;right:0;
+  text-align:center;padding:8px 16px;
+  font-size:11px;color:var(--text3);
+  letter-spacing:.5px;z-index:5;
+  pointer-events:none;
+}
+.site-footer a{
+  color:var(--accent);text-decoration:none;font-weight:600;
+  pointer-events:auto;
+}
+.site-footer a:hover{text-decoration:underline}
+
+/* ── Responsive ── */
+@media(max-width:480px){
+  .top-bar{padding:8px 12px}
+  .stats{gap:6px}
+  .stat{padding:4px 8px}
+  .stat-val{font-size:14px}
+  .stat-label{font-size:10px}
+  .station-track{padding:12px 12px 6px}
+  .track-line{max-width:40px}
+  .track-node{width:28px;height:28px;font-size:10px;border-width:2px}
+  .word-area{padding:0 12px;gap:6px}
+  .station-label{font-size:11px;padding:3px 10px}
+  .word-meaning{font-size:14px}
+  .morpheme{font-size:18px;padding:8px 10px}
+  .controls{padding:10px 12px 20px}
+  .choices{gap:6px;flex-wrap:wrap;justify-content:center}
+  .suffix-btn{padding:10px 14px;min-width:64px;font-size:15px}
+  .conveyor{padding:0 12px}
+  .progress-info{font-size:10px}
+  .belt-wrap{height:30px}
+  .roller{width:18px;height:18px}
+  #start-screen .logo h1{letter-spacing:2px}
+  #start-screen .logo p{letter-spacing:4px}
+  .level-card{padding:12px 16px;gap:12px}
+  .level-num{width:38px;height:38px;font-size:16px}
+  .level-name{font-size:15px}
+  .results h2{font-size:20px}
+  .result-grid{gap:12px}
+  .val{font-size:22px}
+  .site-footer{font-size:10px;padding:6px 12px}
+}
+@media(max-width:360px){
+  .top-bar .title{font-size:11px;padding:3px 8px}
+  .gear-btn{width:30px;height:30px;font-size:14px}
+  .morpheme{font-size:16px;padding:6px 8px}
+  .suffix-btn{padding:8px 12px;min-width:56px;font-size:14px}
+  .track-node{width:24px;height:24px;font-size:9px}
+  .track-line{max-width:28px}
+}
+@media(min-width:769px){
+  .suffix-btn{padding:14px 28px;font-size:20px}
+  .morpheme{font-size:28px;padding:14px 18px}
+  .word-meaning{font-size:20px}
+  .station-label{font-size:14px}
+  .track-node{width:40px;height:40px;font-size:15px}
+  .track-line{max-width:100px}
+}
+</style>
+</head>
+<body>
+
+<div id="game">
+  <!-- ═══ Start Screen ═══ -->
+  <div id="start-screen" class="screen">
+    <div class="logo">
+      <h1>EK FABRİKASI</h1>
+      <p>Suffix Assembly Line</p>
+    </div>
+    <div class="deco-belt"></div>
+    <div class="actions">
+      <button class="btn btn-primary" onclick="showLevelSelect()">&#9654;&ensp;Start Game</button>
+      <button class="btn" onclick="openSettings()">&#9881;&ensp;Settings</button>
+    </div>
+  </div>
+
+  <!-- ═══ Level Select Screen ═══ -->
+  <div id="level-screen" class="screen hidden">
+    <div class="level-header">
+      <h2>Select Level</h2>
+    </div>
+    <div class="level-grid" id="level-grid"></div>
+    <div class="actions">
+      <button class="btn" onclick="showScreen('start')">&#9664;&ensp;Back</button>
+    </div>
+  </div>
+
+  <!-- ═══ Game Screen ═══ -->
+  <div id="game-screen" class="screen hidden">
+    <header class="top-bar">
+      <div class="left">
+        <button class="gear-btn" onclick="openSettings()" aria-label="Settings">&#9881;</button>
+        <span class="title" id="word-counter">1 / 3</span>
+      </div>
+      <div class="stats">
+        <div class="stat hearts" id="hearts-display"></div>
+        <div class="stat">
+          <span class="stat-label">Score</span>
+          <span class="stat-val score-val" id="score-display">0</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Streak</span>
+          <span class="stat-val streak-val" id="streak-display">0</span>
+        </div>
+      </div>
+    </header>
+
+    <main class="factory">
+      <!-- Warning Lights -->
+      <div class="warning-lights" id="warning-lights">
+        <div class="warning-light"></div>
+        <div class="warning-light"></div>
+        <div class="warning-light"></div>
+      </div>
+
+      <!-- Station Track -->
+      <div class="station-track" id="station-track"></div>
+
+      <!-- Word Area -->
+      <div class="word-area">
+        <div class="station-label" id="station-label">Station 1</div>
+        <div class="word-meaning" id="word-meaning"></div>
+        <div class="word-display" id="word-display"></div>
+      </div>
+
+      <!-- Conveyor Belt -->
+      <div class="conveyor">
+        <div class="belt-wrap">
+          <div class="belt-surface" id="belt-surface"></div>
+          <div class="belt-rails top"></div>
+          <div class="belt-rails bottom"></div>
+          <div class="belt-glow" id="belt-glow"></div>
+        </div>
+        <div class="belt-rollers">
+          <div class="roller" id="roller-1"></div>
+          <div class="roller"></div>
+          <div class="roller"></div>
+          <div class="roller" id="roller-2"></div>
+        </div>
+      </div>
+    </main>
+
+    <footer class="controls">
+      <div class="choices" id="choices"></div>
+      <div class="timer-bar hidden-timer" id="timer-bar">
+        <div class="timer-fill" id="timer-fill"></div>
+      </div>
+      <div class="progress-info" id="progress-info"></div>
+    </footer>
+  </div>
+
+  <!-- ═══ Complete Screen ═══ -->
+  <div id="complete-screen" class="screen hidden">
+    <div class="results">
+      <h2 id="complete-title">&#9733; Level Complete! &#9733;</h2>
+      <div class="result-grid">
+        <div class="result-item">
+          <div class="val" id="r-score">0</div>
+          <div class="label">Score</div>
+        </div>
+        <div class="result-item">
+          <div class="val" id="r-accuracy">0%</div>
+          <div class="label">Accuracy</div>
+        </div>
+        <div class="result-item">
+          <div class="val" id="r-streak">0</div>
+          <div class="label">Best Streak</div>
+        </div>
+        <div class="result-item">
+          <div class="val" id="r-words">0</div>
+          <div class="label">Words Built</div>
+        </div>
+      </div>
+    </div>
+    <div class="actions">
+      <button class="btn btn-primary" onclick="retryLevel()">&#8635;&ensp;Retry</button>
+      <button class="btn" onclick="goToMenu()">&#9664;&ensp;Menu</button>
+    </div>
+  </div>
+
+  <!-- ═══ Settings Panel ═══ -->
+  <div class="settings-overlay" id="settings-overlay">
+    <div class="settings-backdrop" onclick="closeSettings()"></div>
+    <div class="settings-panel">
+      <div class="settings-header">
+        <h3>&#9881; Settings</h3>
+        <button class="close-btn" onclick="closeSettings()">&times;</button>
+      </div>
+      <div class="settings-body">
+        <div class="setting-group">
+          <label>Difficulty</label>
+          <div class="seg-control" id="seg-difficulty">
+            <button class="seg-btn" data-val="easy" onclick="setSetting('difficulty','easy',this)">Easy</button>
+            <button class="seg-btn active" data-val="medium" onclick="setSetting('difficulty','medium',this)">Medium</button>
+            <button class="seg-btn" data-val="hard" onclick="setSetting('difficulty','hard',this)">Hard</button>
+          </div>
+        </div>
+        <div class="setting-group">
+          <label>Number of Choices</label>
+          <div class="seg-control" id="seg-choices">
+            <button class="seg-btn" data-val="2" onclick="setSetting('choiceCount',2,this)">2</button>
+            <button class="seg-btn active" data-val="3" onclick="setSetting('choiceCount',3,this)">3</button>
+            <button class="seg-btn" data-val="4" onclick="setSetting('choiceCount',4,this)">4</button>
+          </div>
+        </div>
+        <div class="setting-group">
+          <label>Assistance</label>
+          <div class="toggle-row">
+            <div>
+              <div class="toggle-label">Show Meanings</div>
+              <div class="toggle-desc">Suffix translations on buttons</div>
+            </div>
+            <div class="toggle" id="tog-meanings" onclick="toggleSetting('showMeanings',this)"><div class="knob"></div></div>
+          </div>
+          <div class="toggle-row">
+            <div>
+              <div class="toggle-label">Show Target</div>
+              <div class="toggle-desc">Display the final word to build</div>
+            </div>
+            <div class="toggle" id="tog-target" onclick="toggleSetting('showTarget',this)"><div class="knob"></div></div>
+          </div>
+        </div>
+        <div class="setting-group">
+          <label>Timer</label>
+          <div class="toggle-row">
+            <div>
+              <div class="toggle-label">Enable Timer</div>
+              <div class="toggle-desc">Time pressure per station</div>
+            </div>
+            <div class="toggle" id="tog-timer" onclick="toggleSetting('timer',this)"><div class="knob"></div></div>
+          </div>
+          <div class="seg-control" id="seg-timer-speed">
+            <button class="seg-btn" data-val="relaxed" onclick="setSetting('timerSpeed','relaxed',this)">Relaxed</button>
+            <button class="seg-btn active" data-val="normal" onclick="setSetting('timerSpeed','normal',this)">Normal</button>
+            <button class="seg-btn" data-val="fast" onclick="setSetting('timerSpeed','fast',this)">Fast</button>
+          </div>
+        </div>
+      </div>
+      <div class="settings-footer">
+        <button class="btn btn-primary" onclick="closeSettings()">Done</button>
+        <button class="btn" onclick="closeSettings();goToMenu()" style="width:100%;padding:12px;margin-top:8px">&#9664;&ensp;Back to Menu</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ─── Level Data (30-word pools, 10 random per play) ───
+const LEVELS = [
+  {
+    id: 1, name: 'İsmin Halleri', desc: 'Plural, possessive, and case suffixes',
+    words: [
+      { root:'ev', rootMeaning:'house', stations:[
+        { category:'Plural', correct:'ler', options:['ler','le','siz','ci'], meaningParts:[{text:'house',hl:false},{text:'s',hl:true}] },
+        { category:'Locative', correct:'de', options:['de','den','e','le'], meaningParts:[{text:'in',hl:true},{text:' the houses',hl:false}] },
+      ], finalWord:'evlerde', finalMeaning:'in the houses' },
+      { root:'el', rootMeaning:'hand', stations:[
+        { category:'Plural', correct:'ler', options:['ler','le','siz','ci'], meaningParts:[{text:'hand',hl:false},{text:'s',hl:true}] },
+        { category:'Possessive (your)', correct:'in', options:['in','sin','im','i'], meaningParts:[{text:'your',hl:true},{text:' hands',hl:false}] },
+        { category:'Dative', correct:'e', options:['e','ne','ye','de'], meaningParts:[{text:'to',hl:true},{text:' your hands',hl:false}] },
+      ], finalWord:'ellerine', finalMeaning:'to your hands' },
+      { root:'gün', rootMeaning:'day', stations:[
+        { category:'Possessive (my)', correct:'üm', options:['üm','ün','ümüz','ü'], meaningParts:[{text:'my',hl:true},{text:' day',hl:false}] },
+        { category:'Locative', correct:'de', options:['de','den','e','le'], meaningParts:[{text:'in',hl:true},{text:' my day',hl:false}] },
+      ], finalWord:'günümde', finalMeaning:'in my day' },
+      { root:'deniz', rootMeaning:'sea', stations:[
+        { category:'Plural', correct:'ler', options:['ler','le','siz','ci'], meaningParts:[{text:'sea',hl:false},{text:'s',hl:true}] },
+        { category:'Dative', correct:'e', options:['e','ne','ye','de'], meaningParts:[{text:'to',hl:true},{text:' the seas',hl:false}] },
+      ], finalWord:'denizlere', finalMeaning:'to the seas' },
+      { root:'göl', rootMeaning:'lake', stations:[
+        { category:'Plural', correct:'ler', options:['ler','le','siz','ci'], meaningParts:[{text:'lake',hl:false},{text:'s',hl:true}] },
+        { category:'Possessive (our)', correct:'imiz', options:['imiz','iz','iniz','i'], meaningParts:[{text:'our',hl:true},{text:' lakes',hl:false}] },
+      ], finalWord:'göllerimiz', finalMeaning:'our lakes' },
+      { root:'yer', rootMeaning:'place', stations:[
+        { category:'Possessive (my)', correct:'im', options:['im','in','imiz','i'], meaningParts:[{text:'my',hl:true},{text:' place',hl:false}] },
+        { category:'Dative', correct:'e', options:['e','ne','ye','de'], meaningParts:[{text:'to',hl:true},{text:' my place',hl:false}] },
+      ], finalWord:'yerime', finalMeaning:'to my place' },
+      { root:'ses', rootMeaning:'voice', stations:[
+        { category:'Possessive (our)', correct:'imiz', options:['imiz','iz','iniz','i'], meaningParts:[{text:'our',hl:true},{text:' voice',hl:false}] },
+        { category:'Locative', correct:'de', options:['de','den','e','le'], meaningParts:[{text:'in',hl:true},{text:' our voice',hl:false}] },
+      ], finalWord:'sesimizde', finalMeaning:'in our voice' },
+      { root:'eş', rootMeaning:'spouse', stations:[
+        { category:'Possessive (his/her)', correct:'i', options:['i','im','in','imiz'], meaningParts:[{text:'his/her',hl:true},{text:' spouse',hl:false}] },
+        { category:'Dative', correct:'ne', options:['ne','e','ye','de'], meaningParts:[{text:'to',hl:true},{text:' his/her spouse',hl:false}] },
+      ], finalWord:'eşine', finalMeaning:'to his/her spouse' },
+      { root:'kardeş', rootMeaning:'sibling', stations:[
+        { category:'Plural', correct:'ler', options:['ler','le','siz','ci'], meaningParts:[{text:'sibling',hl:false},{text:'s',hl:true}] },
+        { category:'Possessive (my)', correct:'im', options:['im','in','imiz','i'], meaningParts:[{text:'my',hl:true},{text:' siblings',hl:false}] },
+        { category:'Instrumental', correct:'le', options:['le','ler','de','den'], meaningParts:[{text:'with',hl:true},{text:' my siblings',hl:false}] },
+      ], finalWord:'kardeşlerimle', finalMeaning:'with my siblings' },
+      { root:'anne', rootMeaning:'mother', stations:[
+        { category:'Possessive (my)', correct:'m', options:['m','yim','n','si'], meaningParts:[{text:'my',hl:true},{text:' mother',hl:false}] },
+        { category:'Ablative', correct:'den', options:['den','de','e','le'], meaningParts:[{text:'from',hl:true},{text:' my mother',hl:false}] },
+      ], finalWord:'annemden', finalMeaning:'from my mother' },
+      { root:'dil', rootMeaning:'language', stations:[
+        { category:'Possessive (our)', correct:'imiz', options:['imiz','iz','iniz','i'], meaningParts:[{text:'our',hl:true},{text:' language',hl:false}] },
+        { category:'Dative', correct:'e', options:['e','ne','ye','de'], meaningParts:[{text:'to',hl:true},{text:' our language',hl:false}] },
+      ], finalWord:'dilimize', finalMeaning:'to our language' },
+      { root:'gül', rootMeaning:'rose', stations:[
+        { category:'Plural', correct:'ler', options:['ler','le','siz','ci'], meaningParts:[{text:'rose',hl:false},{text:'s',hl:true}] },
+        { category:'Possessive (our)', correct:'imiz', options:['imiz','iz','iniz','i'], meaningParts:[{text:'our',hl:true},{text:' roses',hl:false}] },
+        { category:'Ablative', correct:'den', options:['den','de','e','le'], meaningParts:[{text:'from',hl:true},{text:' our roses',hl:false}] },
+      ], finalWord:'güllerimizden', finalMeaning:'from our roses' },
+      { root:'söz', rootMeaning:'word', stations:[
+        { category:'Plural', correct:'ler', options:['ler','le','siz','ci'], meaningParts:[{text:'word',hl:false},{text:'s',hl:true}] },
+        { category:'Possessive (my)', correct:'im', options:['im','in','imiz','i'], meaningParts:[{text:'my',hl:true},{text:' words',hl:false}] },
+        { category:'Ablative', correct:'den', options:['den','de','e','le'], meaningParts:[{text:'from',hl:true},{text:' my words',hl:false}] },
+      ], finalWord:'sözlerimden', finalMeaning:'from my words' },
+      { root:'pencere', rootMeaning:'window', stations:[
+        { category:'Plural', correct:'ler', options:['ler','le','siz','ci'], meaningParts:[{text:'window',hl:false},{text:'s',hl:true}] },
+        { category:'Ablative', correct:'den', options:['den','de','e','le'], meaningParts:[{text:'from',hl:true},{text:' the windows',hl:false}] },
+      ], finalWord:'pencerelerden', finalMeaning:'from the windows' },
+      { root:'yol', rootMeaning:'road', stations:[
+        { category:'Plural', correct:'lar', options:['lar','la','sız','cı'], meaningParts:[{text:'road',hl:false},{text:'s',hl:true}] },
+        { category:'Ablative', correct:'dan', options:['dan','da','a','la'], meaningParts:[{text:'from',hl:true},{text:' the roads',hl:false}] },
+      ], finalWord:'yollardan', finalMeaning:'from the roads' },
+      { root:'araba', rootMeaning:'car', stations:[
+        { category:'Possessive (his/her)', correct:'sı', options:['sı','m','mız','nız'], meaningParts:[{text:'his/her',hl:true},{text:' car',hl:false}] },
+        { category:'Dative', correct:'na', options:['na','a','ya','da'], meaningParts:[{text:'to',hl:true},{text:' his/her car',hl:false}] },
+      ], finalWord:'arabasına', finalMeaning:'to his/her car' },
+      { root:'masa', rootMeaning:'table', stations:[
+        { category:'Possessive (your)', correct:'n', options:['n','m','mız','sı'], meaningParts:[{text:'your',hl:true},{text:' table',hl:false}] },
+        { category:'Locative', correct:'da', options:['da','dan','a','la'], meaningParts:[{text:'on',hl:true},{text:' your table',hl:false}] },
+      ], finalWord:'masanda', finalMeaning:'on your table' },
+      { root:'kapı', rootMeaning:'door', stations:[
+        { category:'Plural', correct:'lar', options:['lar','la','sız','cı'], meaningParts:[{text:'door',hl:false},{text:'s',hl:true}] },
+        { category:'Possessive (our)', correct:'ımız', options:['ımız','ız','ınız','ı'], meaningParts:[{text:'our',hl:true},{text:' doors',hl:false}] },
+      ], finalWord:'kapılarımız', finalMeaning:'our doors' },
+      { root:'baba', rootMeaning:'father', stations:[
+        { category:'Possessive (my)', correct:'m', options:['m','yım','n','sı'], meaningParts:[{text:'my',hl:true},{text:' father',hl:false}] },
+        { category:'Ablative', correct:'dan', options:['dan','da','a','la'], meaningParts:[{text:'from',hl:true},{text:' my father',hl:false}] },
+      ], finalWord:'babamdan', finalMeaning:'from my father' },
+      { root:'oda', rootMeaning:'room', stations:[
+        { category:'Possessive (your)', correct:'n', options:['n','m','mız','sı'], meaningParts:[{text:'your',hl:true},{text:' room',hl:false}] },
+        { category:'Locative', correct:'da', options:['da','dan','a','la'], meaningParts:[{text:'in',hl:true},{text:' your room',hl:false}] },
+      ], finalWord:'odanda', finalMeaning:'in your room' },
+      { root:'okul', rootMeaning:'school', stations:[
+        { category:'Possessive (your-pl)', correct:'unuz', options:['unuz','sunuz','umuz','um'], meaningParts:[{text:'your (pl.)',hl:true},{text:' school',hl:false}] },
+        { category:'Locative', correct:'da', options:['da','dan','a','la'], meaningParts:[{text:'in',hl:true},{text:' your school',hl:false}] },
+      ], finalWord:'okulunuzda', finalMeaning:'in your school' },
+      { root:'yıl', rootMeaning:'year', stations:[
+        { category:'Plural', correct:'lar', options:['lar','la','sız','cı'], meaningParts:[{text:'year',hl:false},{text:'s',hl:true}] },
+        { category:'Possessive (our)', correct:'ımız', options:['ımız','ız','ınız','ı'], meaningParts:[{text:'our',hl:true},{text:' years',hl:false}] },
+        { category:'Locative', correct:'da', options:['da','dan','a','la'], meaningParts:[{text:'in',hl:true},{text:' our years',hl:false}] },
+      ], finalWord:'yıllarımızda', finalMeaning:'in our years' },
+      { root:'can', rootMeaning:'soul', stations:[
+        { category:'Possessive (your)', correct:'ın', options:['ın','sın','ım','ı'], meaningParts:[{text:'your',hl:true},{text:' soul',hl:false}] },
+        { category:'Ablative', correct:'dan', options:['dan','da','a','la'], meaningParts:[{text:'from',hl:true},{text:' your soul',hl:false}] },
+      ], finalWord:'canından', finalMeaning:'from your soul' },
+      { root:'kol', rootMeaning:'arm', stations:[
+        { category:'Plural', correct:'lar', options:['lar','la','sız','cı'], meaningParts:[{text:'arm',hl:false},{text:'s',hl:true}] },
+        { category:'Possessive (my)', correct:'ım', options:['ım','ın','ımız','ı'], meaningParts:[{text:'my',hl:true},{text:' arms',hl:false}] },
+      ], finalWord:'kollarım', finalMeaning:'my arms' },
+      { root:'dal', rootMeaning:'branch', stations:[
+        { category:'Plural', correct:'lar', options:['lar','la','sız','cı'], meaningParts:[{text:'branch',hl:false},{text:'es',hl:true}] },
+        { category:'Dative', correct:'a', options:['a','na','ya','da'], meaningParts:[{text:'to',hl:true},{text:' the branches',hl:false}] },
+      ], finalWord:'dallara', finalMeaning:'to the branches' },
+      { root:'orman', rootMeaning:'forest', stations:[
+        { category:'Plural', correct:'lar', options:['lar','la','sız','cı'], meaningParts:[{text:'forest',hl:false},{text:'s',hl:true}] },
+        { category:'Locative', correct:'da', options:['da','dan','a','la'], meaningParts:[{text:'in',hl:true},{text:' the forests',hl:false}] },
+      ], finalWord:'ormanlarda', finalMeaning:'in the forests' },
+      { root:'insan', rootMeaning:'human', stations:[
+        { category:'Plural', correct:'lar', options:['lar','la','sız','cı'], meaningParts:[{text:'people',hl:false},{text:'',hl:true}] },
+        { category:'Dative', correct:'a', options:['a','na','ya','da'], meaningParts:[{text:'to',hl:true},{text:' the people',hl:false}] },
+      ], finalWord:'insanlara', finalMeaning:'to the people' },
+      { root:'salon', rootMeaning:'living room', stations:[
+        { category:'Possessive (our)', correct:'umuz', options:['umuz','uz','unuz','um'], meaningParts:[{text:'our',hl:true},{text:' living room',hl:false}] },
+        { category:'Locative', correct:'da', options:['da','dan','a','la'], meaningParts:[{text:'in',hl:true},{text:' our living room',hl:false}] },
+      ], finalWord:'salonumuzda', finalMeaning:'in our living room' },
+      { root:'hayvan', rootMeaning:'animal', stations:[
+        { category:'Plural', correct:'lar', options:['lar','la','sız','cı'], meaningParts:[{text:'animal',hl:false},{text:'s',hl:true}] },
+        { category:'Possessive (our)', correct:'ımız', options:['ımız','ız','ınız','ı'], meaningParts:[{text:'our',hl:true},{text:' animals',hl:false}] },
+      ], finalWord:'hayvanlarımız', finalMeaning:'our animals' },
+      { root:'su', rootMeaning:'water', stations:[
+        { category:'Plural', correct:'lar', options:['lar','la','sız','cı'], meaningParts:[{text:'water',hl:false},{text:'s',hl:true}] },
+        { category:'Possessive (our)', correct:'ımız', options:['ımız','ız','ınız','ı'], meaningParts:[{text:'our',hl:true},{text:' waters',hl:false}] },
+        { category:'Ablative', correct:'dan', options:['dan','da','a','la'], meaningParts:[{text:'from',hl:true},{text:' our waters',hl:false}] },
+      ], finalWord:'sularımızdan', finalMeaning:'from our waters' },
+    ],
+  },
+  {
+    id: 2, name: 'Ek Üstüne Ek', desc: 'Longer chains with genitive, instrumental, and your forms',
+    words: [
+      { root:'köy', rootMeaning:'village', stations:[
+        { category:'Possessive (our)', correct:'ümüz', options:['ümüz','üz','ünüz','ü'], meaningParts:[{text:'our',hl:true},{text:' village',hl:false}] },
+        { category:'Locative', correct:'de', options:['de','den','e','le'], meaningParts:[{text:'in',hl:true},{text:' our village',hl:false}] },
+      ], finalWord:'köyümüzde', finalMeaning:'in our village' },
+      { root:'ders', rootMeaning:'lesson', stations:[
+        { category:'Plural', correct:'ler', options:['ler','le','siz','ci'], meaningParts:[{text:'lesson',hl:false},{text:'s',hl:true}] },
+        { category:'Possessive (our)', correct:'imiz', options:['imiz','iz','iniz','i'], meaningParts:[{text:'our',hl:true},{text:' lessons',hl:false}] },
+        { category:'Ablative', correct:'den', options:['den','de','e','le'], meaningParts:[{text:'from',hl:true},{text:' our lessons',hl:false}] },
+      ], finalWord:'derslerimizden', finalMeaning:'from our lessons' },
+      { root:'gemi', rootMeaning:'ship', stations:[
+        { category:'Plural', correct:'ler', options:['ler','le','siz','ci'], meaningParts:[{text:'ship',hl:false},{text:'s',hl:true}] },
+        { category:'Dative', correct:'e', options:['e','ne','ye','de'], meaningParts:[{text:'to',hl:true},{text:' the ships',hl:false}] },
+      ], finalWord:'gemilere', finalMeaning:'to the ships' },
+      { root:'görev', rootMeaning:'duty', stations:[
+        { category:'Possessive (my)', correct:'im', options:['im','in','imiz','i'], meaningParts:[{text:'my',hl:true},{text:' duty',hl:false}] },
+        { category:'Locative', correct:'de', options:['de','den','e','le'], meaningParts:[{text:'in',hl:true},{text:' my duty',hl:false}] },
+      ], finalWord:'görevimde', finalMeaning:'in my duty' },
+      { root:'güneş', rootMeaning:'sun', stations:[
+        { category:'Possessive (our)', correct:'imiz', options:['imiz','iz','iniz','i'], meaningParts:[{text:'our',hl:true},{text:' sun',hl:false}] },
+        { category:'Dative', correct:'e', options:['e','ne','ye','de'], meaningParts:[{text:'to',hl:true},{text:' our sun',hl:false}] },
+      ], finalWord:'güneşimize', finalMeaning:'to our sun' },
+      { root:'öğren', rootMeaning:'learn', stations:[
+        { category:'Doer (-cI)', correct:'ci', options:['ci','çi','cü','çü'], meaningParts:[{text:'student',hl:true}] },
+        { category:'Plural', correct:'ler', options:['ler','le','siz','ci'], meaningParts:[{text:'student',hl:false},{text:'s',hl:true}] },
+        { category:'Possessive (our)', correct:'imiz', options:['imiz','iz','iniz','i'], meaningParts:[{text:'our',hl:true},{text:' students',hl:false}] },
+        { category:'Instrumental', correct:'le', options:['le','ler','de','den'], meaningParts:[{text:'with',hl:true},{text:' our students',hl:false}] },
+      ], finalWord:'öğrencilerimizle', finalMeaning:'with our students' },
+      { root:'yüz', rootMeaning:'face', stations:[
+        { category:'Possessive (your)', correct:'ün', options:['ün','sün','üm','ü'], meaningParts:[{text:'your',hl:true},{text:' face',hl:false}] },
+        { category:'Locative', correct:'de', options:['de','den','e','le'], meaningParts:[{text:'on',hl:true},{text:' your face',hl:false}] },
+      ], finalWord:'yüzünde', finalMeaning:'on your face' },
+      { root:'öğretmen', rootMeaning:'teacher', stations:[
+        { category:'Plural', correct:'ler', options:['ler','le','siz','ci'], meaningParts:[{text:'teacher',hl:false},{text:'s',hl:true}] },
+        { category:'Possessive (our)', correct:'imiz', options:['imiz','iz','iniz','i'], meaningParts:[{text:'our',hl:true},{text:' teachers',hl:false}] },
+        { category:'Genitive', correct:'in', options:['in','e','de','den'], meaningParts:[{text:'of',hl:true},{text:' our teachers',hl:false}] },
+      ], finalWord:'öğretmenlerimizin', finalMeaning:'of our teachers' },
+      { root:'gece', rootMeaning:'night', stations:[
+        { category:'Plural', correct:'ler', options:['ler','le','siz','ci'], meaningParts:[{text:'night',hl:false},{text:'s',hl:true}] },
+        { category:'Possessive (our)', correct:'imiz', options:['imiz','iz','iniz','i'], meaningParts:[{text:'our',hl:true},{text:' nights',hl:false}] },
+        { category:'Locative', correct:'de', options:['de','den','e','le'], meaningParts:[{text:'in',hl:true},{text:' our nights',hl:false}] },
+      ], finalWord:'gecelerimizde', finalMeaning:'in our nights' },
+      { root:'ülke', rootMeaning:'country', stations:[
+        { category:'Possessive (our)', correct:'miz', options:['miz','iz','niz','m'], meaningParts:[{text:'our',hl:true},{text:' country',hl:false}] },
+        { category:'Locative', correct:'de', options:['de','den','e','le'], meaningParts:[{text:'in',hl:true},{text:' our country',hl:false}] },
+      ], finalWord:'ülkemizde', finalMeaning:'in our country' },
+      { root:'düzen', rootMeaning:'order', stations:[
+        { category:'Possessive (our)', correct:'imiz', options:['imiz','iz','iniz','i'], meaningParts:[{text:'our',hl:true},{text:' order',hl:false}] },
+        { category:'Instrumental', correct:'le', options:['le','ler','de','den'], meaningParts:[{text:'with',hl:true},{text:' our order',hl:false}] },
+      ], finalWord:'düzenimizle', finalMeaning:'with our order' },
+      { root:'mevsim', rootMeaning:'season', stations:[
+        { category:'Plural', correct:'ler', options:['ler','le','siz','ci'], meaningParts:[{text:'season',hl:false},{text:'s',hl:true}] },
+        { category:'Possessive (our)', correct:'imiz', options:['imiz','iz','iniz','i'], meaningParts:[{text:'our',hl:true},{text:' seasons',hl:false}] },
+        { category:'Locative', correct:'de', options:['de','den','e','le'], meaningParts:[{text:'in',hl:true},{text:' our seasons',hl:false}] },
+      ], finalWord:'mevsimlerimizde', finalMeaning:'in our seasons' },
+      { root:'kuş', rootMeaning:'bird', stations:[
+        { category:'Plural', correct:'lar', options:['lar','la','sız','cı'], meaningParts:[{text:'bird',hl:false},{text:'s',hl:true}] },
+        { category:'Ablative', correct:'dan', options:['dan','da','a','la'], meaningParts:[{text:'from',hl:true},{text:' the birds',hl:false}] },
+      ], finalWord:'kuşlardan', finalMeaning:'from the birds' },
+      { root:'çay', rootMeaning:'tea', stations:[
+        { category:'Possessive (your-pl)', correct:'ınız', options:['ınız','sınız','ımız','ı'], meaningParts:[{text:'your (pl.)',hl:true},{text:' tea',hl:false}] },
+        { category:'Ablative', correct:'dan', options:['dan','da','a','la'], meaningParts:[{text:'from',hl:true},{text:' your tea',hl:false}] },
+      ], finalWord:'çayınızdan', finalMeaning:'from your tea' },
+      { root:'sabah', rootMeaning:'morning', stations:[
+        { category:'Plural', correct:'lar', options:['lar','la','sız','cı'], meaningParts:[{text:'morning',hl:false},{text:'s',hl:true}] },
+        { category:'Possessive (our)', correct:'ımız', options:['ımız','ız','ınız','ı'], meaningParts:[{text:'our',hl:true},{text:' mornings',hl:false}] },
+        { category:'Locative', correct:'da', options:['da','dan','a','la'], meaningParts:[{text:'in',hl:true},{text:' our mornings',hl:false}] },
+      ], finalWord:'sabahlarımızda', finalMeaning:'in our mornings' },
+      { root:'duvar', rootMeaning:'wall', stations:[
+        { category:'Possessive (your)', correct:'ın', options:['ın','sın','ım','ı'], meaningParts:[{text:'your',hl:true},{text:' wall',hl:false}] },
+        { category:'Locative', correct:'da', options:['da','dan','a','la'], meaningParts:[{text:'on',hl:true},{text:' your wall',hl:false}] },
+      ], finalWord:'duvarında', finalMeaning:'on your wall' },
+      { root:'oyun', rootMeaning:'game', stations:[
+        { category:'Possessive (your-pl)', correct:'unuz', options:['unuz','sunuz','umuz','u'], meaningParts:[{text:'your (pl.)',hl:true},{text:' game',hl:false}] },
+        { category:'Locative', correct:'da', options:['da','dan','a','la'], meaningParts:[{text:'in',hl:true},{text:' your game',hl:false}] },
+      ], finalWord:'oyununuzda', finalMeaning:'in your game' },
+      { root:'balkon', rootMeaning:'balcony', stations:[
+        { category:'Possessive (our)', correct:'umuz', options:['umuz','uz','unuz','um'], meaningParts:[{text:'our',hl:true},{text:' balcony',hl:false}] },
+        { category:'Ablative', correct:'dan', options:['dan','da','a','la'], meaningParts:[{text:'from',hl:true},{text:' our balcony',hl:false}] },
+      ], finalWord:'balkonumuzdan', finalMeaning:'from our balcony' },
+      { root:'ada', rootMeaning:'island', stations:[
+        { category:'Plural', correct:'lar', options:['lar','la','sız','cı'], meaningParts:[{text:'island',hl:false},{text:'s',hl:true}] },
+        { category:'Possessive (our)', correct:'ımız', options:['ımız','ız','ınız','ı'], meaningParts:[{text:'our',hl:true},{text:' islands',hl:false}] },
+        { category:'Accusative', correct:'ı', options:['ı','da','dan','a'], meaningParts:[{text:'our islands',hl:false},{text:' (obj.)',hl:true}] },
+      ], finalWord:'adalarımızı', finalMeaning:'our islands (obj.)' },
+      { root:'akşam', rootMeaning:'evening', stations:[
+        { category:'Plural', correct:'lar', options:['lar','la','sız','cı'], meaningParts:[{text:'evening',hl:false},{text:'s',hl:true}] },
+        { category:'Locative', correct:'da', options:['da','dan','a','la'], meaningParts:[{text:'in',hl:true},{text:' the evenings',hl:false}] },
+      ], finalWord:'akşamlarda', finalMeaning:'in the evenings' },
+      { root:'alan', rootMeaning:'field', stations:[
+        { category:'Possessive (your-pl)', correct:'ınız', options:['ınız','sınız','ımız','ı'], meaningParts:[{text:'your (pl.)',hl:true},{text:' field',hl:false}] },
+        { category:'Locative', correct:'da', options:['da','dan','a','la'], meaningParts:[{text:'in',hl:true},{text:' your field',hl:false}] },
+      ], finalWord:'alanınızda', finalMeaning:'in your field' },
+      { root:'aslan', rootMeaning:'lion', stations:[
+        { category:'Plural', correct:'lar', options:['lar','la','sız','cı'], meaningParts:[{text:'lion',hl:false},{text:'s',hl:true}] },
+        { category:'Ablative', correct:'dan', options:['dan','da','a','la'], meaningParts:[{text:'from',hl:true},{text:' the lions',hl:false}] },
+      ], finalWord:'aslanlardan', finalMeaning:'from the lions' },
+      { root:'bayram', rootMeaning:'holiday', stations:[
+        { category:'Plural', correct:'lar', options:['lar','la','sız','cı'], meaningParts:[{text:'holiday',hl:false},{text:'s',hl:true}] },
+        { category:'Possessive (our)', correct:'ımız', options:['ımız','ız','ınız','ı'], meaningParts:[{text:'our',hl:true},{text:' holidays',hl:false}] },
+        { category:'Locative', correct:'da', options:['da','dan','a','la'], meaningParts:[{text:'in',hl:true},{text:' our holidays',hl:false}] },
+      ], finalWord:'bayramlarımızda', finalMeaning:'in our holidays' },
+      { root:'doğa', rootMeaning:'nature', stations:[
+        { category:'Possessive (our)', correct:'mız', options:['mız','ız','nız','m'], meaningParts:[{text:'our',hl:true},{text:' nature',hl:false}] },
+        { category:'Ablative', correct:'dan', options:['dan','da','a','la'], meaningParts:[{text:'from',hl:true},{text:' our nature',hl:false}] },
+      ], finalWord:'doğamızdan', finalMeaning:'from our nature' },
+      { root:'kuzu', rootMeaning:'lamb', stations:[
+        { category:'Plural', correct:'lar', options:['lar','la','sız','cı'], meaningParts:[{text:'lamb',hl:false},{text:'s',hl:true}] },
+        { category:'Possessive (our)', correct:'ımız', options:['ımız','ız','ınız','ı'], meaningParts:[{text:'our',hl:true},{text:' lambs',hl:false}] },
+        { category:'Instrumental', correct:'la', options:['la','lar','da','dan'], meaningParts:[{text:'with',hl:true},{text:' our lambs',hl:false}] },
+      ], finalWord:'kuzularımızla', finalMeaning:'with our lambs' },
+      { root:'ay', rootMeaning:'month', stations:[
+        { category:'Plural', correct:'lar', options:['lar','la','sız','cı'], meaningParts:[{text:'month',hl:false},{text:'s',hl:true}] },
+        { category:'Possessive (our)', correct:'ımız', options:['ımız','ız','ınız','ı'], meaningParts:[{text:'our',hl:true},{text:' months',hl:false}] },
+        { category:'Locative', correct:'da', options:['da','dan','a','la'], meaningParts:[{text:'in',hl:true},{text:' our months',hl:false}] },
+      ], finalWord:'aylarımızda', finalMeaning:'in our months' },
+      { root:'son', rootMeaning:'end', stations:[
+        { category:'Possessive (our)', correct:'umuz', options:['umuz','uz','unuz','um'], meaningParts:[{text:'our',hl:true},{text:' end',hl:false}] },
+        { category:'Locative', correct:'da', options:['da','dan','a','la'], meaningParts:[{text:'at',hl:true},{text:' our end',hl:false}] },
+      ], finalWord:'sonumuzda', finalMeaning:'at our end' },
+      { root:'hediye', rootMeaning:'gift', stations:[
+        { category:'Possessive (our)', correct:'miz', options:['miz','iz','niz','m'], meaningParts:[{text:'our',hl:true},{text:' gift',hl:false}] },
+        { category:'Dative', correct:'e', options:['e','ne','ye','de'], meaningParts:[{text:'to',hl:true},{text:' our gift',hl:false}] },
+      ], finalWord:'hediyemize', finalMeaning:'to our gift' },
+      { root:'mesaj', rootMeaning:'message', stations:[
+        { category:'Plural', correct:'lar', options:['lar','la','sız','cı'], meaningParts:[{text:'message',hl:false},{text:'s',hl:true}] },
+        { category:'Possessive (our)', correct:'ımız', options:['ımız','ız','ınız','ı'], meaningParts:[{text:'our',hl:true},{text:' messages',hl:false}] },
+        { category:'Ablative', correct:'dan', options:['dan','da','a','la'], meaningParts:[{text:'from',hl:true},{text:' our messages',hl:false}] },
+      ], finalWord:'mesajlarımızdan', finalMeaning:'from our messages' },
+      { root:'çevre', rootMeaning:'environment', stations:[
+        { category:'Possessive (our)', correct:'miz', options:['miz','iz','niz','m'], meaningParts:[{text:'our',hl:true},{text:' environment',hl:false}] },
+        { category:'Locative', correct:'de', options:['de','den','e','le'], meaningParts:[{text:'in',hl:true},{text:' our environment',hl:false}] },
+      ], finalWord:'çevremizde', finalMeaning:'in our environment' },
+    ],
+  },
+  {
+    id: 3, name: 'Sözcük Yapımı', desc: 'Derivational suffixes, pronoun forms, and 4-station builds',
+    words: [
+      { root:'iş', rootMeaning:'work', stations:[
+        { category:'Doer (-çI)', correct:'çi', options:['çi','ci','çü','cü'], meaningParts:[{text:'worker',hl:true}] },
+        { category:'Plural', correct:'ler', options:['ler','le','siz','ci'], meaningParts:[{text:'worker',hl:false},{text:'s',hl:true}] },
+        { category:'Possessive (our)', correct:'imiz', options:['imiz','iz','iniz','i'], meaningParts:[{text:'our',hl:true},{text:' workers',hl:false}] },
+        { category:'Ablative', correct:'den', options:['den','de','ne','e'], meaningParts:[{text:'from',hl:true},{text:' our workers',hl:false}] },
+      ], finalWord:'işçilerimizden', finalMeaning:'from our workers' },
+      { root:'sevgi', rootMeaning:'love', stations:[
+        { category:'Quality (-lI)', correct:'li', options:['li','lı','lu','lü'], meaningParts:[{text:'dear',hl:true}] },
+        { category:'Possessive (my)', correct:'m', options:['m','yim','n','si'], meaningParts:[{text:'my',hl:true},{text:' dear',hl:false}] },
+        { category:'Pronoun (you are)', correct:'sin', options:['sin','in','siniz','de'], meaningParts:[{text:'you are',hl:true},{text:' my dear',hl:false}] },
+      ], finalWord:'sevgilimsin', finalMeaning:'you are my dear' },
+      { root:'bilgi', rootMeaning:'knowledge', stations:[
+        { category:'Plural', correct:'ler', options:['ler','le','siz','ci'], meaningParts:[{text:'piece',hl:false},{text:'s',hl:true}] },
+        { category:'Possessive (our)', correct:'imiz', options:['imiz','iz','iniz','i'], meaningParts:[{text:'our',hl:true},{text:' knowledge',hl:false}] },
+        { category:'Dative', correct:'e', options:['e','ne','ye','de'], meaningParts:[{text:'to',hl:true},{text:' our knowledge',hl:false}] },
+      ], finalWord:'bilgilerimize', finalMeaning:'to our knowledge' },
+      { root:'hediye', rootMeaning:'gift', stations:[
+        { category:'Plural', correct:'ler', options:['ler','le','siz','ci'], meaningParts:[{text:'gift',hl:false},{text:'s',hl:true}] },
+        { category:'Possessive (your-pl)', correct:'iniz', options:['iniz','siniz','imiz','i'], meaningParts:[{text:'your (pl.)',hl:true},{text:' gifts',hl:false}] },
+        { category:'Ablative', correct:'den', options:['den','de','e','le'], meaningParts:[{text:'from',hl:true},{text:' your gifts',hl:false}] },
+      ], finalWord:'hediyelerinizden', finalMeaning:'from your gifts' },
+      { root:'defter', rootMeaning:'notebook', stations:[
+        { category:'Possessive (my)', correct:'im', options:['im','in','imiz','i'], meaningParts:[{text:'my',hl:true},{text:' notebook',hl:false}] },
+        { category:'Instrumental', correct:'le', options:['le','ler','de','den'], meaningParts:[{text:'with',hl:true},{text:' my notebook',hl:false}] },
+      ], finalWord:'defterimle', finalMeaning:'with my notebook' },
+      { root:'silgi', rootMeaning:'eraser', stations:[
+        { category:'Plural', correct:'ler', options:['ler','le','siz','ci'], meaningParts:[{text:'eraser',hl:false},{text:'s',hl:true}] },
+        { category:'Possessive (your)', correct:'in', options:['in','sin','im','i'], meaningParts:[{text:'your',hl:true},{text:' erasers',hl:false}] },
+        { category:'Ablative', correct:'den', options:['den','de','e','le'], meaningParts:[{text:'from',hl:true},{text:' your erasers',hl:false}] },
+      ], finalWord:'silgilerinden', finalMeaning:'from your erasers' },
+      { root:'film', rootMeaning:'movie', stations:[
+        { category:'Plural', correct:'ler', options:['ler','le','siz','ci'], meaningParts:[{text:'movie',hl:false},{text:'s',hl:true}] },
+        { category:'Possessive (our)', correct:'imiz', options:['imiz','iz','iniz','i'], meaningParts:[{text:'our',hl:true},{text:' movies',hl:false}] },
+        { category:'Locative', correct:'de', options:['de','den','e','le'], meaningParts:[{text:'in',hl:true},{text:' our movies',hl:false}] },
+      ], finalWord:'filmlerimizde', finalMeaning:'in our movies' },
+      { root:'diş', rootMeaning:'tooth', stations:[
+        { category:'Plural', correct:'ler', options:['ler','le','siz','ci'], meaningParts:[{text:'tee',hl:false},{text:'th',hl:true}] },
+        { category:'Possessive (my)', correct:'im', options:['im','in','imiz','i'], meaningParts:[{text:'my',hl:true},{text:' teeth',hl:false}] },
+        { category:'Instrumental', correct:'le', options:['le','ler','de','den'], meaningParts:[{text:'with',hl:true},{text:' my teeth',hl:false}] },
+      ], finalWord:'dişlerimle', finalMeaning:'with my teeth' },
+      { root:'iz', rootMeaning:'trace', stations:[
+        { category:'Plural', correct:'ler', options:['ler','le','siz','ci'], meaningParts:[{text:'trace',hl:false},{text:'s',hl:true}] },
+        { category:'Possessive (your)', correct:'in', options:['in','sin','im','i'], meaningParts:[{text:'your',hl:true},{text:' traces',hl:false}] },
+        { category:'Ablative', correct:'den', options:['den','de','e','le'], meaningParts:[{text:'from',hl:true},{text:' your traces',hl:false}] },
+      ], finalWord:'izlerinden', finalMeaning:'from your traces' },
+      { root:'gir', rootMeaning:'enter', stations:[
+        { category:'Action (-Iş)', correct:'iş', options:['iş','ış','uş','üş'], meaningParts:[{text:'entrance',hl:true}] },
+        { category:'Possessive (our)', correct:'imiz', options:['imiz','iz','iniz','i'], meaningParts:[{text:'our',hl:true},{text:' entrance',hl:false}] },
+        { category:'Locative', correct:'de', options:['de','den','e','le'], meaningParts:[{text:'at',hl:true},{text:' our entrance',hl:false}] },
+      ], finalWord:'girişimizde', finalMeaning:'at our entrance' },
+      { root:'taş', rootMeaning:'stone', stations:[
+        { category:'Plural', correct:'lar', options:['lar','la','sız','cı'], meaningParts:[{text:'stone',hl:false},{text:'s',hl:true}] },
+        { category:'Possessive (your-pl)', correct:'ınız', options:['ınız','sınız','ımız','ı'], meaningParts:[{text:'your (pl.)',hl:true},{text:' stones',hl:false}] },
+        { category:'Instrumental', correct:'la', options:['la','lar','da','dan'], meaningParts:[{text:'with',hl:true},{text:' your stones',hl:false}] },
+      ], finalWord:'taşlarınızla', finalMeaning:'with your stones' },
+      { root:'dağ', rootMeaning:'mountain', stations:[
+        { category:'Plural', correct:'lar', options:['lar','la','sız','cı'], meaningParts:[{text:'mountain',hl:false},{text:'s',hl:true}] },
+        { category:'Possessive (our)', correct:'ımız', options:['ımız','ız','ınız','ı'], meaningParts:[{text:'our',hl:true},{text:' mountains',hl:false}] },
+        { category:'Ablative', correct:'dan', options:['dan','da','a','la'], meaningParts:[{text:'from',hl:true},{text:' our mountains',hl:false}] },
+      ], finalWord:'dağlarımızdan', finalMeaning:'from our mountains' },
+      { root:'baş', rootMeaning:'head', stations:[
+        { category:'Possessive (your-pl)', correct:'ınız', options:['ınız','sınız','ımız','ı'], meaningParts:[{text:'your (pl.)',hl:true},{text:' head',hl:false}] },
+        { category:'Ablative', correct:'dan', options:['dan','da','a','la'], meaningParts:[{text:'from',hl:true},{text:' your head',hl:false}] },
+      ], finalWord:'başınızdan', finalMeaning:'from your head' },
+      { root:'sınav', rootMeaning:'exam', stations:[
+        { category:'Plural', correct:'lar', options:['lar','la','sız','cı'], meaningParts:[{text:'exam',hl:false},{text:'s',hl:true}] },
+        { category:'Possessive (our)', correct:'ımız', options:['ımız','ız','ınız','ı'], meaningParts:[{text:'our',hl:true},{text:' exams',hl:false}] },
+        { category:'Locative', correct:'da', options:['da','dan','a','la'], meaningParts:[{text:'in',hl:true},{text:' our exams',hl:false}] },
+      ], finalWord:'sınavlarımızda', finalMeaning:'in our exams' },
+      { root:'adım', rootMeaning:'step', stations:[
+        { category:'Plural', correct:'lar', options:['lar','la','sız','cı'], meaningParts:[{text:'step',hl:false},{text:'s',hl:true}] },
+        { category:'Possessive (my)', correct:'ım', options:['ım','ın','ımız','ı'], meaningParts:[{text:'my',hl:true},{text:' steps',hl:false}] },
+        { category:'Instrumental', correct:'la', options:['la','lar','da','dan'], meaningParts:[{text:'with',hl:true},{text:' my steps',hl:false}] },
+      ], finalWord:'adımlarımla', finalMeaning:'with my steps' },
+      { root:'savaş', rootMeaning:'war', stations:[
+        { category:'Doer (-çI)', correct:'çı', options:['çı','cı','çu','cu'], meaningParts:[{text:'warrior',hl:true}] },
+        { category:'Plural', correct:'lar', options:['lar','la','sız','cı'], meaningParts:[{text:'warrior',hl:false},{text:'s',hl:true}] },
+        { category:'Ablative', correct:'dan', options:['dan','da','na','a'], meaningParts:[{text:'from',hl:true},{text:' the warriors',hl:false}] },
+      ], finalWord:'savaşçılardan', finalMeaning:'from the warriors' },
+      { root:'uç', rootMeaning:'fly', stations:[
+        { category:'Action (-Iş)', correct:'uş', options:['uş','üş','ış','iş'], meaningParts:[{text:'flight',hl:true}] },
+        { category:'Plural', correct:'lar', options:['lar','la','sız','cı'], meaningParts:[{text:'flight',hl:false},{text:'s',hl:true}] },
+        { category:'Possessive (our)', correct:'ımız', options:['ımız','ız','ınız','ı'], meaningParts:[{text:'our',hl:true},{text:' flights',hl:false}] },
+        { category:'Ablative', correct:'dan', options:['dan','da','a','la'], meaningParts:[{text:'from',hl:true},{text:' our flights',hl:false}] },
+      ], finalWord:'uçuşlarımızdan', finalMeaning:'from our flights' },
+      { root:'konu', rootMeaning:'topic', stations:[
+        { category:'Plural', correct:'lar', options:['lar','la','sız','cı'], meaningParts:[{text:'topic',hl:false},{text:'s',hl:true}] },
+        { category:'Possessive (your)', correct:'ın', options:['ın','sın','ım','ı'], meaningParts:[{text:'your',hl:true},{text:' topics',hl:false}] },
+        { category:'Locative', correct:'da', options:['da','dan','a','la'], meaningParts:[{text:'in',hl:true},{text:' your topics',hl:false}] },
+      ], finalWord:'konularında', finalMeaning:'in your topics' },
+      { root:'soru', rootMeaning:'question', stations:[
+        { category:'Plural', correct:'lar', options:['lar','la','sız','cı'], meaningParts:[{text:'question',hl:false},{text:'s',hl:true}] },
+        { category:'Possessive (our)', correct:'ımız', options:['ımız','ız','ınız','ı'], meaningParts:[{text:'our',hl:true},{text:' questions',hl:false}] },
+        { category:'Instrumental', correct:'la', options:['la','lar','da','dan'], meaningParts:[{text:'with',hl:true},{text:' our questions',hl:false}] },
+      ], finalWord:'sorularımızla', finalMeaning:'with our questions' },
+      { root:'para', rootMeaning:'money', stations:[
+        { category:'Possessive (your-pl)', correct:'nız', options:['nız','sınız','mız','m'], meaningParts:[{text:'your (pl.)',hl:true},{text:' money',hl:false}] },
+        { category:'Ablative', correct:'dan', options:['dan','da','a','la'], meaningParts:[{text:'from',hl:true},{text:' your money',hl:false}] },
+      ], finalWord:'paranızdan', finalMeaning:'from your money' },
+      { root:'komşu', rootMeaning:'neighbor', stations:[
+        { category:'Possessive (my)', correct:'m', options:['m','yum','n','su'], meaningParts:[{text:'my',hl:true},{text:' neighbor',hl:false}] },
+        { category:'Pronoun (you are)', correct:'sun', options:['sun','un','sunuz','da'], meaningParts:[{text:'you are',hl:true},{text:' my neighbor',hl:false}] },
+      ], finalWord:'komşumsun', finalMeaning:'you are my neighbor' },
+      { root:'uyku', rootMeaning:'sleep', stations:[
+        { category:'Possessive (our)', correct:'muz', options:['muz','uz','nuz','m'], meaningParts:[{text:'our',hl:true},{text:' sleep',hl:false}] },
+        { category:'Locative', correct:'da', options:['da','dan','a','la'], meaningParts:[{text:'in',hl:true},{text:' our sleep',hl:false}] },
+      ], finalWord:'uykumuzda', finalMeaning:'in our sleep' },
+      { root:'yol', rootMeaning:'road', stations:[
+        { category:'Doer (-cI)', correct:'cu', options:['cu','çu','cı','çı'], meaningParts:[{text:'traveler',hl:true}] },
+        { category:'Plural', correct:'lar', options:['lar','la','sız','cı'], meaningParts:[{text:'traveler',hl:false},{text:'s',hl:true}] },
+        { category:'Ablative', correct:'dan', options:['dan','da','na','a'], meaningParts:[{text:'from',hl:true},{text:' the travelers',hl:false}] },
+      ], finalWord:'yolculardan', finalMeaning:'from the travelers' },
+      { root:'korku', rootMeaning:'fear', stations:[
+        { category:'Possessive (my)', correct:'m', options:['m','yum','n','su'], meaningParts:[{text:'my',hl:true},{text:' fear',hl:false}] },
+        { category:'Pronoun (you are)', correct:'sun', options:['sun','un','sunuz','da'], meaningParts:[{text:'you are',hl:true},{text:' my fear',hl:false}] },
+      ], finalWord:'korkumsun', finalMeaning:'you are my fear' },
+      { root:'boya', rootMeaning:'paint', stations:[
+        { category:'Plural', correct:'lar', options:['lar','la','sız','cı'], meaningParts:[{text:'paint',hl:false},{text:'s',hl:true}] },
+        { category:'Possessive (your-pl)', correct:'ınız', options:['ınız','sınız','ımız','ı'], meaningParts:[{text:'your (pl.)',hl:true},{text:' paints',hl:false}] },
+        { category:'Ablative', correct:'dan', options:['dan','da','a','la'], meaningParts:[{text:'from',hl:true},{text:' your paints',hl:false}] },
+      ], finalWord:'boyalarınızdan', finalMeaning:'from your paints' },
+      { root:'havuz', rootMeaning:'pool', stations:[
+        { category:'Plural', correct:'lar', options:['lar','la','sız','cı'], meaningParts:[{text:'pool',hl:false},{text:'s',hl:true}] },
+        { category:'Possessive (our)', correct:'ımız', options:['ımız','ız','ınız','ı'], meaningParts:[{text:'our',hl:true},{text:' pools',hl:false}] },
+        { category:'Locative', correct:'da', options:['da','dan','a','la'], meaningParts:[{text:'in',hl:true},{text:' our pools',hl:false}] },
+      ], finalWord:'havuzlarımızda', finalMeaning:'in our pools' },
+      { root:'oyun', rootMeaning:'game', stations:[
+        { category:'Doer (-cI)', correct:'cu', options:['cu','cı','ci','cü'], meaningParts:[{text:'player',hl:true}] },
+        { category:'Plural', correct:'lar', options:['lar','la','sız','cı'], meaningParts:[{text:'player',hl:false},{text:'s',hl:true}] },
+        { category:'Possessive (our)', correct:'ımız', options:['ımız','ız','ınız','ı'], meaningParts:[{text:'our',hl:true},{text:' players',hl:false}] },
+        { category:'Instrumental', correct:'la', options:['la','lar','da','dan'], meaningParts:[{text:'with',hl:true},{text:' our players',hl:false}] },
+      ], finalWord:'oyuncularımızla', finalMeaning:'with our players' },
+      { root:'yaz', rootMeaning:'write', stations:[
+        { category:'Agent (-Ar)', correct:'ar', options:['ar','er','ır','ir'], meaningParts:[{text:'write',hl:false},{text:'r',hl:true}] },
+        { category:'Plural', correct:'lar', options:['lar','la','sız','cı'], meaningParts:[{text:'writer',hl:false},{text:'s',hl:true}] },
+        { category:'Possessive (our)', correct:'ımız', options:['ımız','ız','ınız','ı'], meaningParts:[{text:'our',hl:true},{text:' writers',hl:false}] },
+        { category:'Ablative', correct:'dan', options:['dan','da','a','la'], meaningParts:[{text:'from',hl:true},{text:' our writers',hl:false}] },
+      ], finalWord:'yazarlarımızdan', finalMeaning:'from our writers' },
+      { root:'kardeş', rootMeaning:'sibling', stations:[
+        { category:'Possessive (my)', correct:'im', options:['im','in','imiz','i'], meaningParts:[{text:'my',hl:true},{text:' sibling',hl:false}] },
+        { category:'Pronoun (you are)', correct:'sin', options:['sin','in','siniz','de'], meaningParts:[{text:'you are',hl:true},{text:' my sibling',hl:false}] },
+      ], finalWord:'kardeşimsin', finalMeaning:'you are my sibling' },
+      { root:'sınıf', rootMeaning:'classroom', stations:[
+        { category:'Plural', correct:'lar', options:['lar','la','sız','cı'], meaningParts:[{text:'classroom',hl:false},{text:'s',hl:true}] },
+        { category:'Possessive (our)', correct:'ımız', options:['ımız','ız','ınız','ı'], meaningParts:[{text:'our',hl:true},{text:' classrooms',hl:false}] },
+        { category:'Locative', correct:'da', options:['da','dan','a','la'], meaningParts:[{text:'in',hl:true},{text:' our classrooms',hl:false}] },
+      ], finalWord:'sınıflarımızda', finalMeaning:'in our classrooms' },
+    ],
+  },
+];
+
+// ─── Game State ───
+const state = {
+  screen: 'start',
+  levelIndex: 0,
+  wordIndex: 0,
+  stationIndex: 0,
+  morphemes: [],
+  builtText: '',
+  score: 0,
+  streak: 0,
+  bestStreak: 0,
+  totalCorrect: 0,
+  totalAttempts: 0,
+  wordsCompleted: 0,
+  activeWords: [],
+  hp: 3,
+  maxHp: 3,
+  isAnimating: false,
+  timerValue: 100,
+  timerInterval: null,
+  settings: {
+    difficulty: 'medium',
+    choiceCount: 3,
+    showMeanings: false,
+    showTarget: false,
+    timer: false,
+    timerSpeed: 'normal',
+  },
+};
+
+const progress = JSON.parse(localStorage.getItem('ekFab_progress') || '{"completed":[]}');
+function saveProgress() { localStorage.setItem('ekFab_progress', JSON.stringify(progress)); }
+function isLevelUnlocked(idx) { return idx === 0 || progress.completed.includes(LEVELS[idx - 1]?.id); }
+function isLevelCompleted(idx) { return progress.completed.includes(LEVELS[idx]?.id); }
+
+// ─── DOM Refs ───
+const $ = id => document.getElementById(id);
+const screens = { start: $('start-screen'), level: $('level-screen'), game: $('game-screen'), complete: $('complete-screen') };
+
+// ─── Helpers ───
+function getLevel() { return LEVELS[state.levelIndex] || LEVELS[0]; }
+function getWord() { return state.activeWords[state.wordIndex]; }
+function getStation() { return getWord()?.stations[state.stationIndex]; }
+function totalWords() { return state.activeWords.length; }
+function totalStations() { return getWord()?.stations.length || 0; }
+
+function getTimerDuration() {
+  const base = { relaxed: 15, normal: 10, fast: 7 };
+  return (base[state.settings.timerSpeed] || 10) * 1000;
+}
+
+function getBeltSpeed() { return '1.5s'; }
+
+function shuffleArray(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function pickDistractors(station, count) {
+  const all = station.options ? [...station.options] : [station.correct];
+  if (!all.includes(station.correct)) all.push(station.correct);
+  if (all.length <= count) {
+    while (all.length < count) all.push('---');
+    return shuffleArray(all);
+  }
+  const others = shuffleArray(all.filter(o => o !== station.correct)).slice(0, count - 1);
+  others.push(station.correct);
+  return shuffleArray(others);
+}
+
+// ─── Screen Management ───
+function showScreen(name) {
+  state.screen = name;
+  Object.entries(screens).forEach(([k, el]) => {
+    el.classList.toggle('hidden', k !== name);
+  });
+}
+
+// ─── Level Select ───
+function showLevelSelect() {
+  renderLevels();
+  showScreen('level');
+}
+
+function renderLevels() {
+  const grid = $('level-grid');
+  grid.innerHTML = LEVELS.map((lv, i) => {
+    const unlocked = isLevelUnlocked(i);
+    const completed = isLevelCompleted(i);
+    const cls = completed ? 'completed' : (!unlocked ? 'locked' : '');
+    const badge = completed ? '<span class="level-check">&#10003;</span>' : (!unlocked ? '<span class="level-lock">&#128274;</span>' : '');
+    return `<div class="level-card ${cls}" onclick="${unlocked ? `selectLevel(${i})` : ''}" role="button">
+      <div class="level-num">${lv.id}</div>
+      <div class="level-info">
+        <div class="level-name">${lv.name}</div>
+        <div class="level-desc">${lv.desc}</div>
+      </div>
+      ${badge}
+    </div>`;
+  }).join('');
+}
+
+function selectLevel(idx) {
+  state.levelIndex = idx;
+  startGame();
+}
+
+// ─── Start / Reset ───
+function startGame() {
+  state.wordIndex = 0;
+  state.stationIndex = 0;
+  state.score = 0;
+  state.streak = 0;
+  state.bestStreak = 0;
+  state.totalCorrect = 0;
+  state.totalAttempts = 0;
+  state.wordsCompleted = 0;
+  state.activeWords = shuffleArray([...getLevel().words]).slice(0, 10);
+  const hpMap = { easy: 5, medium: 3, hard: 1 };
+  state.maxHp = hpMap[state.settings.difficulty] || 3;
+  state.hp = state.maxHp;
+  document.documentElement.style.setProperty('--speed', getBeltSpeed());
+  showScreen('game');
+  renderHearts();
+  loadWord();
+}
+
+function loadWord() {
+  const word = getWord();
+  if (!word) return completeLevel();
+  state.stationIndex = 0;
+  state.morphemes = [{ text: word.root, type: 'root' }];
+  state.builtText = word.root;
+  renderAll();
+  loadStation();
+}
+
+function loadStation() {
+  const station = getStation();
+  if (!station) return completeWord();
+  state.isAnimating = false;
+  renderStationTrack();
+  renderStationLabel();
+
+  renderWordDisplay();
+  renderChoices();
+  renderProgress();
+  startTimer();
+}
+
+// ─── Game Logic ───
+function selectSuffix(suffix, btnEl) {
+  if (state.isAnimating) return;
+  const station = getStation();
+  if (!station) return;
+  state.totalAttempts++;
+  state.isAnimating = true;
+  disableChoices();
+
+  if (suffix === station.correct) {
+    correctAnswer(suffix, btnEl);
+  } else {
+    wrongAnswer(btnEl);
+  }
+}
+
+function correctAnswer(suffix, btnEl) {
+  stopTimer();
+  btnEl.classList.add('correct');
+  state.totalCorrect++;
+  state.streak++;
+  if (state.streak > state.bestStreak) state.bestStreak = state.streak;
+
+  const points = state.streak >= 3 ? 150 : 100;
+  state.score += points;
+  renderScore();
+  showScorePopup('+' + points, true);
+
+  state.morphemes.push({ text: suffix, type: 'suffix' });
+  state.builtText += suffix;
+
+  setTimeout(() => {
+    renderWordDisplay();
+    flashBeltGlow();
+
+    setTimeout(() => {
+      state.stationIndex++;
+      if (state.stationIndex >= totalStations()) {
+        completeWord();
+      } else {
+        loadStation();
+      }
+    }, 500);
+  }, 400);
+}
+
+function wrongAnswer(btnEl) {
+  btnEl.classList.add('wrong');
+  state.streak = 0;
+  state.hp--;
+  renderScore();
+  showScorePopup('-', false);
+
+  const hearts = $('hearts-display').querySelectorAll('.heart:not(.lost)');
+  const lastHeart = hearts[hearts.length - 1];
+  if (lastHeart) {
+    lastHeart.classList.add('breaking');
+    lastHeart.addEventListener('animationend', () => {
+      lastHeart.classList.remove('breaking');
+      lastHeart.classList.add('lost');
+    }, { once: true });
+  }
+
+  $('warning-lights').classList.add('active');
+  $('belt-surface').classList.add('paused');
+  document.querySelectorAll('.roller').forEach(r => r.classList.add('paused'));
+  document.querySelector('.factory').style.animation = 'shake .5s';
+
+  setTimeout(() => {
+    btnEl.classList.remove('wrong');
+    btnEl.disabled = true;
+    $('warning-lights').classList.remove('active');
+    $('belt-surface').classList.remove('paused');
+    document.querySelectorAll('.roller').forEach(r => r.classList.remove('paused'));
+    document.querySelector('.factory').style.animation = '';
+    if (state.hp <= 0) {
+      gameOver();
+      return;
+    }
+    state.isAnimating = false;
+    document.querySelectorAll('.suffix-btn:not([disabled])').forEach(b => { b.style.pointerEvents = ''; });
+  }, 800);
+}
+
+function completeWord() {
+  stopTimer();
+  state.wordsCompleted++;
+  state.stationIndex = totalStations();
+  renderStationTrack();
+
+  const word = getWord();
+  state.morphemes = [{ text: word.finalWord, type: 'root' }];
+  renderWordDisplay();
+  $('word-meaning').textContent = word.finalMeaning;
+  $('station-label').textContent = 'Complete!';
+  $('choices').innerHTML = '';
+
+  const wd = $('word-display');
+  wd.style.animation = 'celebrate .6s ease-in-out';
+  setTimeout(() => { wd.style.animation = ''; }, 600);
+
+  setTimeout(() => {
+    state.wordIndex++;
+    if (state.wordIndex >= totalWords()) {
+      completeLevel();
+    } else {
+      loadWord();
+    }
+  }, 1600);
+}
+
+function completeLevel() {
+  stopTimer();
+  const lvId = getLevel().id;
+  if (!progress.completed.includes(lvId)) {
+    progress.completed.push(lvId);
+    saveProgress();
+  }
+  const acc = state.totalAttempts > 0 ? Math.round((state.totalCorrect / state.totalAttempts) * 100) : 0;
+  $('r-score').textContent = state.score.toLocaleString();
+  $('r-accuracy').textContent = acc + '%';
+  $('r-streak').textContent = state.bestStreak;
+  $('r-words').textContent = state.wordsCompleted;
+  $('complete-title').innerHTML = '&#9733; Level Complete! &#9733;';
+  showScreen('complete');
+}
+
+function gameOver() {
+  stopTimer();
+  const acc = state.totalAttempts > 0 ? Math.round((state.totalCorrect / state.totalAttempts) * 100) : 0;
+  $('r-score').textContent = state.score.toLocaleString();
+  $('r-accuracy').textContent = acc + '%';
+  $('r-streak').textContent = state.bestStreak;
+  $('r-words').textContent = state.wordsCompleted;
+  $('complete-title').textContent = '💔 Game Over 💔';
+  showScreen('complete');
+}
+
+function retryLevel() {
+  startGame();
+}
+
+function goToMenu() {
+  stopTimer();
+  showLevelSelect();
+}
+
+// ─── Rendering ───
+function renderAll() {
+  renderScore();
+  renderStationTrack();
+  renderStationLabel();
+
+  renderWordDisplay();
+  renderChoices();
+  renderProgress();
+  $('word-counter').textContent = (state.wordIndex + 1) + ' / ' + totalWords();
+}
+
+function renderScore() {
+  $('score-display').textContent = state.score;
+  $('streak-display').textContent = state.streak;
+}
+
+function renderHearts() {
+  let html = '';
+  for (let i = 0; i < state.maxHp; i++) {
+    const cls = i < state.hp ? 'heart' : 'heart lost';
+    html += `<span class="${cls}">&#10084;</span>`;
+  }
+  $('hearts-display').innerHTML = html;
+}
+
+function renderStationTrack() {
+  const n = totalStations();
+  let html = '';
+  for (let i = 0; i < n; i++) {
+    if (i > 0) {
+      const lineClass = i <= state.stationIndex ? 'done' : (i === state.stationIndex ? 'active' : '');
+      html += `<div class="track-line ${lineClass}"></div>`;
+    }
+    const cls = i < state.stationIndex ? 'done' : (i === state.stationIndex ? 'active' : '');
+    html += `<div class="track-node ${cls}"><span>${i + 1}</span></div>`;
+  }
+  $('station-track').innerHTML = html;
+}
+
+function renderStationLabel() {
+  const station = getStation();
+  if (!station) return;
+  $('station-label').textContent = 'Station ' + (state.stationIndex + 1) + ': ' + station.category;
+  $('word-counter').textContent = (state.wordIndex + 1) + ' / ' + totalWords();
+}
+
+function renderWordDisplay() {
+  const word = getWord();
+  let html = '';
+  state.morphemes.forEach(m => {
+    html += `<div class="morpheme ${m.type}">${m.text}</div>`;
+  });
+  if (state.stationIndex < totalStations()) {
+    html += '<div class="morpheme current"></div>';
+  }
+  $('word-display').innerHTML = html;
+
+  const meaning = $('word-meaning');
+  if (state.stationIndex >= totalStations()) {
+    // keep the meaning set by completeWord
+  } else if (state.settings.showTarget) {
+    meaning.textContent = word.finalWord + ' — ' + word.finalMeaning;
+  } else {
+    const station = getStation();
+    if (station && station.meaningParts) {
+      meaning.innerHTML = station.meaningParts.map(p =>
+        p.hl ? `<span class="hl">${p.text}</span>` : p.text
+      ).join('');
+    } else {
+      meaning.textContent = word.rootMeaning;
+    }
+  }
+}
+
+function renderChoices() {
+  const station = getStation();
+  if (!station) { $('choices').innerHTML = ''; return; }
+  const count = state.settings.choiceCount;
+  const options = pickDistractors(station, count);
+  let html = '';
+  options.forEach(opt => {
+    const meaningHtml = state.settings.showMeanings && opt === station.correct
+      ? `<span class="meaning">${station.hint}</span>` : '';
+    html += `<button class="suffix-btn" onclick="selectSuffix('${opt}',this)">-${opt}${meaningHtml}</button>`;
+  });
+  $('choices').innerHTML = html;
+}
+
+function renderProgress() {
+  const total = getLevel().words.reduce((s, w) => s + w.stations.length, 0);
+  let done = 0;
+  for (let i = 0; i < state.wordIndex; i++) done += getLevel().words[i].stations.length;
+  done += state.stationIndex;
+  $('progress-info').textContent = 'Progress: ' + done + ' / ' + total + ' stations';
+}
+
+function disableChoices() {
+  document.querySelectorAll('.suffix-btn').forEach(b => { b.style.pointerEvents = 'none'; });
+}
+
+// ─── Timer ───
+function startTimer() {
+  stopTimer();
+  if (!state.settings.timer) {
+    $('timer-bar').classList.add('hidden-timer');
+    return;
+  }
+  $('timer-bar').classList.remove('hidden-timer');
+  state.timerValue = 100;
+  $('timer-fill').style.width = '100%';
+  const dur = getTimerDuration();
+  const step = 50;
+  state.timerInterval = setInterval(() => {
+    state.timerValue -= (step / dur) * 100;
+    if (state.timerValue <= 0) {
+      state.timerValue = 0;
+      stopTimer();
+      timeUp();
+    }
+    $('timer-fill').style.width = Math.max(0, state.timerValue) + '%';
+  }, step);
+}
+
+function stopTimer() {
+  if (state.timerInterval) { clearInterval(state.timerInterval); state.timerInterval = null; }
+}
+
+function timeUp() {
+  state.streak = 0;
+  renderScore();
+  showScorePopup('Time!', false);
+  $('warning-lights').classList.add('active');
+  setTimeout(() => {
+    $('warning-lights').classList.remove('active');
+    loadStation();
+  }, 1000);
+}
+
+// ─── Effects ───
+function showScorePopup(text, positive) {
+  const popup = document.createElement('div');
+  popup.className = 'score-popup ' + (positive ? 'plus' : 'minus');
+  popup.textContent = text;
+  const rect = $('word-display').getBoundingClientRect();
+  const gameRect = $('game').getBoundingClientRect();
+  popup.style.left = (rect.left - gameRect.left + rect.width / 2) + 'px';
+  popup.style.top = (rect.top - gameRect.top - 10) + 'px';
+  $('game').appendChild(popup);
+  setTimeout(() => popup.remove(), 800);
+}
+
+function flashBeltGlow() {
+  const glow = $('belt-glow');
+  glow.classList.add('active');
+  setTimeout(() => glow.classList.remove('active'), 600);
+}
+
+// ─── Settings ───
+function openSettings() {
+  $('settings-overlay').classList.add('open');
+}
+function closeSettings() {
+  $('settings-overlay').classList.remove('open');
+  document.documentElement.style.setProperty('--speed', getBeltSpeed());
+  if (state.screen === 'game') {
+  
+    renderWordDisplay();
+    renderChoices();
+    if (state.settings.timer) startTimer();
+    else { stopTimer(); $('timer-bar').classList.add('hidden-timer'); }
+  }
+}
+
+function setSetting(key, value, btnEl) {
+  state.settings[key] = value;
+  const parent = btnEl.parentElement;
+  parent.querySelectorAll('.seg-btn').forEach(b => b.classList.remove('active'));
+  btnEl.classList.add('active');
+  if (key === 'difficulty') applyDifficulty(value);
+}
+
+function toggleSetting(key, toggleEl) {
+  state.settings[key] = !state.settings[key];
+  toggleEl.classList.toggle('on', state.settings[key]);
+}
+
+function applyDifficulty(level) {
+  if (level === 'easy') {
+    state.settings.choiceCount = 2;
+    state.settings.showMeanings = true;
+    state.settings.timer = false;
+    state.settings.timerSpeed = 'relaxed';
+  } else if (level === 'hard') {
+    state.settings.choiceCount = 4;
+    state.settings.showMeanings = false;
+    state.settings.timer = true;
+    state.settings.timerSpeed = 'fast';
+  } else {
+    state.settings.choiceCount = 3;
+    state.settings.showMeanings = false;
+    state.settings.timer = false;
+    state.settings.timerSpeed = 'normal';
+  }
+  syncSettingsUI();
+}
+
+function syncSettingsUI() {
+  const s = state.settings;
+  document.querySelectorAll('#seg-difficulty .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.val === s.difficulty));
+  document.querySelectorAll('#seg-choices .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.val == s.choiceCount));
+
+  $('tog-meanings').classList.toggle('on', s.showMeanings);
+  $('tog-target').classList.toggle('on', s.showTarget);
+  $('tog-timer').classList.toggle('on', s.timer);
+  document.querySelectorAll('#seg-timer-speed .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.val === s.timerSpeed));
+}
+
+// ─── Keyboard ───
+document.addEventListener('keydown', e => {
+  if (state.screen !== 'game' || state.isAnimating) return;
+  const btns = document.querySelectorAll('.suffix-btn:not(:disabled)');
+  const idx = parseInt(e.key) - 1;
+  if (idx >= 0 && idx < btns.length) btns[idx].click();
+});
+</script>
+<div class="site-footer">Ek Fabrikası &copy; 2026 <a href="https://www.turkish.academy" target="_blank" rel="noopener">Turkish Academy</a></div>
+</body>
+</html>
